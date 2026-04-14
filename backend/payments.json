@@ -16,5 +16,14 @@
     "paymentType": "card",
     "description": "test\n",
     "createdAt": "2025-11-20 11:53:59"
+  },
+  {
+    "id": 1768325602314,
+    "studentId": 1007,
+    "amount": 1200000.0,
+    "paymentDate": "2026-01-13",
+    "paymentType": "cash",
+    "description": "bank",
+    "createdAt": "2026-01-13 22:33:22"
   }
 ]

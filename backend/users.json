@@ -77,5 +77,15 @@
     "companyId": 1,
     "branchId": 1764829855717,
     "createdAt": "2025-12-04 11:30:55"
+  },
+  {
+    "id": 1768148941051,
+    "username": "startix",
+    "password": "startix123",
+    "role": "branch",
+    "name": "Test 1",
+    "companyId": 1768148843357,
+    "branchId": 1768148941049,
+    "createdAt": "2026-01-11 21:29:01"
   }
 ]

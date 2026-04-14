@@ -18,5 +18,15 @@
     "email": "Asaxiy@gmail.com",
     "status": "active",
     "createdAt": "2025-12-04 11:30:55"
+  },
+  {
+    "id": 1768148941049,
+    "companyId": 1768148843357,
+    "name": "Stratix",
+    "address": "Chilonzor",
+    "phone": "+998999999999",
+    "email": "test@gmail.com",
+    "status": "active",
+    "createdAt": "2026-01-11 21:29:01"
   }
 ]

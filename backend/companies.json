@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": 1768148843357,
+    "name": "Stratix",
+    "address": "Toshkent",
+    "phone": "+998999999999",
+    "email": "info@startix.com",
+    "status": "active",
+    "createdAt": "2026-01-11 21:27:23"
+  }
+]

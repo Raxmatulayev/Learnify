@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lens — Smart Image Translator</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --ink: #0d0d12;
+            --ink2: #3a3a4a;
+            --muted: #8a8a9a;
+            --line: #e8e8f0;
+            --surface: #f4f4f8;
+            --white: #ffffff;
+            --accent: #4f46e5;
+            --accent2: #7c3aed;
+            --success: #059669;
+            --warn: #d97706;
+            --radius: 14px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.06), 0 12px 40px rgba(0,0,0,0.08);
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--surface);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px 80px;
+            color: var(--ink);
+        }
+
+        /* Background decoration */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -200px; right: -200px;
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(79,70,229,0.06) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 44px;
+            animation: fadeUp 0.6s ease both;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .logo-icon {
+            width: 40px; height: 40px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px;
+        }
+
+        .logo-text {
+            font-family: 'DM Serif Display', serif;
+            font-size: 28px;
+            letter-spacing: -0.5px;
+            color: var(--ink);
+        }
+
+        header p {
+            color: var(--muted);
+            font-size: 15px;
+            font-weight: 300;
+        }
+
+        /* Card */
+        .card {
+            background: var(--white);
+            width: 100%;
+            max-width: 860px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            animation: fadeUp 0.6s 0.1s ease both;
+        }
+
+        /* Upload zone */
+        .upload-zone {
+            border: 2px dashed var(--line);
+            margin: 28px;
+            border-radius: var(--radius);
+            padding: 48px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            background: var(--surface);
+        }
+
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(79,70,229,0.03);
+        }
+
+        .upload-zone.has-image {
+            padding: 16px;
+            border-style: solid;
+            border-color: var(--line);
+        }
+
+        .upload-icon {
+            width: 56px; height: 56px;
+            background: linear-gradient(135deg, rgba(79,70,229,0.1), rgba(124,58,237,0.1));
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px;
+            margin: 0 auto 16px;
+            transition: transform 0.3s ease;
+        }
+
+        .upload-zone:hover .upload-icon {
+            transform: scale(1.08);
+        }
+
+        .upload-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 6px;
+        }
+
+        .upload-sub {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        #fileInput { display: none; }
+
+        #preview {
+            max-width: 100%;
+            max-height: 280px;
+            border-radius: 10px;
+            display: none;
+            margin: 0 auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+            object-fit: contain;
+        }
+
+        .change-btn {
+            display: none;
+            margin: 12px auto 0;
+            background: none;
+            border: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 12px;
+            font-family: 'DM Sans', sans-serif;
+            padding: 6px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .change-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* Controls bar */
+        .controls-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 28px 24px;
+            flex-wrap: wrap;
+        }
+
+        .lang-select-wrap {
+            flex: 1;
+            min-width: 180px;
+            position: relative;
+        }
+
+        .lang-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .lang-select-wrap select {
+            width: 100%;
+            padding: 11px 38px 11px 14px;
+            border: 1.5px solid var(--line);
+            border-radius: 10px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--ink);
+            background: var(--white);
+            appearance: none;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .lang-select-wrap select:focus { border-color: var(--accent); }
+
+        .lang-select-wrap::after {
+            content: '▾';
+            position: absolute;
+            right: 14px;
+            bottom: 12px;
+            color: var(--muted);
+            pointer-events: none;
+            font-size: 12px;
+        }
+
+        .trans-btn {
+            padding: 12px 32px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            align-self: flex-end;
+            box-shadow: 0 4px 14px rgba(79,70,229,0.3);
+        }
+
+        .trans-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(79,70,229,0.4);
+        }
+
+        .trans-btn:active:not(:disabled) { transform: translateY(0); }
+
+        .trans-btn:disabled {
+            background: linear-gradient(135deg, #c7c7d8, #b8b8cc);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Status row */
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 28px 20px;
+            min-height: 28px;
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--line);
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+
+        .status-dot.scanning { background: var(--warn); animation: pulse 1s infinite; }
+        .status-dot.translating { background: var(--accent); animation: pulse 1s infinite; }
+        .status-dot.done { background: var(--success); }
+        .status-dot.error { background: #ef4444; }
+
+        .status-text {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .progress-track {
+            flex: 1;
+            height: 3px;
+            background: var(--line);
+            border-radius: 2px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            width: 0%;
+            transition: width 0.15s ease;
+            border-radius: 2px;
+        }
+
+        /* Panels */
+        .panels {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .panel {
+            padding: 24px 28px 28px;
+        }
+
+        .panel:first-child {
+            border-right: 1px solid var(--line);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .panel-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .panel-label span {
+            width: 18px; height: 18px;
+            background: var(--surface);
+            border-radius: 5px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px;
+        }
+
+        .copy-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 13px;
+            font-family: 'DM Sans', sans-serif;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .copy-btn:hover { background: var(--surface); color: var(--ink); }
+
+        textarea {
+            width: 100%;
+            height: 190px;
+            padding: 14px;
+            border: 1.5px solid var(--line);
+            border-radius: 10px;
+            resize: none;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--ink);
+            background: var(--surface);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus { border-color: var(--accent); background: var(--white); }
+        textarea::placeholder { color: #c0c0cc; }
+
+        /* Footer */
+        footer {
+            margin-top: 32px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            animation: fadeUp 0.6s 0.3s ease both;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--ink);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 13px;
+            opacity: 0;
+            transition: all 0.3s ease;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        @media (max-width: 600px) {
+            .panels { grid-template-columns: 1fr; }
+            .panel:first-child { border-right: none; border-bottom: 1px solid var(--line); }
+            .controls-bar { flex-direction: column; align-items: stretch; }
+            .trans-btn { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <div class="logo-icon">🔍</div>
+        <span class="logo-text">Lens</span>
+    </div>
+    <p>Rasmdagi matnni aniqlang va istalgan tilga tarjima qiling</p>
+</header>
+
+<div class="card">
+    <!-- Upload -->
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon" id="uploadIcon">📷</div>
+        <p class="upload-title" id="uploadTitle">Rasmni yuklash uchun bosing</p>
+        <p class="upload-sub" id="uploadSub">PNG, JPG, WEBP — avtomatik til aniqlanadi</p>
+        <input type="file" id="fileInput" accept="image/*">
+        <img id="preview" alt="Preview">
+        <button class="change-btn" id="changeBtn" onclick.stop>Rasmni almashtirish</button>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-bar">
+        <div class="lang-select-wrap">
+            <div class="lang-label">Tarjima tili</div>
+            <select id="targetLang">
+                <option value="en">🇬🇧 English — Ingliz</option>
+                <option value="uz" selected>🇺🇿 O'zbek — Uzbek</option>
+                <option value="ru">🇷🇺 Русский — Rus</option>
+                <option value="de">🇩🇪 Deutsch — Nemis</option>
+                <option value="tr">🇹🇷 Türkçe — Turk</option>
+                <option value="ar">🇸🇦 العربية — Arab</option>
+                <option value="zh">🇨🇳 中文 — Xitoy</option>
+                <option value="fr">🇫🇷 Français — Fransuz</option>
+                <option value="es">🇪🇸 Español — Ispan</option>
+                <option value="ja">🇯🇵 日本語 — Yapon</option>
+            </select>
+        </div>
+        <button class="trans-btn" id="transBtn" disabled>
+            <span>✨</span> Tarjima qilish
+        </button>
+    </div>
+
+    <!-- Status -->
+    <div class="status-row">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-text" id="statusText">Rasm yuklashni kuting...</span>
+        <div class="progress-track" id="progTrack">
+            <div class="progress-fill" id="progFill"></div>
+        </div>
+    </div>
+
+    <!-- Text panels -->
+    <div class="panels">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-label"><span>📄</span> Aniqlangan matn</div>
+                <button class="copy-btn" onclick="copyText('srcText')">📋 Nusxa</button>
+            </div>
+            <textarea id="srcText" placeholder="Matn bu yerda paydo bo'ladi..."></textarea>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-label"><span>🌐</span> Tarjima</div>
+                <button class="copy-btn" onclick="copyText('resText')">📋 Nusxa</button>
+            </div>
+            <textarea id="resText" placeholder="Tarjima natijasi..."></textarea>
+        </div>
+    </div>
+</div>
+
+<footer>
+    Matn aniqlash: Tesseract.js &nbsp;·&nbsp; Tarjima: MyMemory API &nbsp;·&nbsp; Lens © 2025
+</footer>
+
+<div class="toast" id="toast">Nusxa olindi!</div>
+
+<script>
+    const fileInput  = document.getElementById('fileInput');
+    const preview    = document.getElementById('preview');
+    const uploadZone = document.getElementById('uploadZone');
+    const uploadIcon = document.getElementById('uploadIcon');
+    const uploadTitle= document.getElementById('uploadTitle');
+    const uploadSub  = document.getElementById('uploadSub');
+    const changeBtn  = document.getElementById('changeBtn');
+    const statusDot  = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const progTrack  = document.getElementById('progTrack');
+    const progFill   = document.getElementById('progFill');
+    const srcText    = document.getElementById('srcText');
+    const resText    = document.getElementById('resText');
+    const transBtn   = document.getElementById('transBtn');
+    const targetLang = document.getElementById('targetLang');
+
+    function setStatus(state, msg) {
+        statusDot.className = 'status-dot ' + state;
+        statusText.textContent = msg;
+    }
+
+    // Drag & drop
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadZone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) processFile(file);
+    });
+
+    changeBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+
+    fileInput.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (file) processFile(file);
+    });
+
+    async function processFile(file) {
+        // Show preview
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = 'block';
+        uploadIcon.style.display = 'none';
+        uploadTitle.style.display = 'none';
+        uploadSub.style.display = 'none';
+        changeBtn.style.display = 'block';
+        uploadZone.classList.add('has-image');
+
+        srcText.value = '';
+        resText.value = '';
+        transBtn.disabled = true;
+
+        setStatus('scanning', 'Rasm skanerlanmoqda...');
+        progTrack.style.display = 'block';
+        progFill.style.width = '0%';
+
+        try {
+            const worker = await Tesseract.createWorker('eng+uzb+rus+deu', 1, {
+                logger: m => {
+                    if (m.status === 'recognizing text') {
+                        progFill.style.width = (m.progress * 100) + '%';
+                    }
+                }
+            });
+
+            const { data: { text, confidence } } = await worker.recognize(file);
+            await worker.terminate();
+
+            progFill.style.width = '100%';
+            setTimeout(() => { progTrack.style.display = 'none'; }, 500);
+
+            const cleaned = text.trim();
+            srcText.value = cleaned;
+
+            if (!cleaned) {
+                setStatus('error', 'Matn topilmadi. Boshqa rasm sinab ko\'ring.');
+                return;
+            }
+
+            setStatus('done', `Matn aniqlandi ✓  (Aniqlik: ${Math.round(confidence)}%)`);
+            transBtn.disabled = false;
+
+        } catch (err) {
+            setStatus('error', 'Xatolik: ' + err.message);
+            progTrack.style.display = 'none';
+        }
+    }
+
+    transBtn.addEventListener('click', async () => {
+        const text = srcText.value.trim();
+        const lang = targetLang.value;
+        if (!text) return;
+
+        setStatus('translating', 'Tarjima qilinmoqda...');
+        transBtn.disabled = true;
+        resText.value = '';
+
+        try {
+            // Split into chunks (MyMemory limit: 500 chars)
+            const chunks = splitText(text, 450);
+            let translated = [];
+
+            for (let i = 0; i < chunks.length; i++) {
+                const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunks[i])}&langpair=autodetect|${lang}`;
+                const res  = await fetch(url);
+                const data = await res.json();
+                if (data.responseData && data.responseData.translatedText) {
+                    translated.push(data.responseData.translatedText);
+                } else {
+                    throw new Error('Tarjima xizmatidan javob kelmadi.');
+                }
+            }
+
+            resText.value = translated.join(' ');
+            setStatus('done', 'Tarjima tayyor ✓');
+
+        } catch (err) {
+            setStatus('error', 'Tarjima xatosi: ' + err.message);
+        } finally {
+            transBtn.disabled = false;
+        }
+    });
+
+    function splitText(text, maxLen) {
+        const sentences = text.match(/[^.!?\n]+[.!?\n]*/g) || [text];
+        const chunks = [];
+        let current = '';
+        for (const s of sentences) {
+            if ((current + s).length > maxLen) {
+                if (current) chunks.push(current.trim());
+                current = s;
+            } else {
+                current += s;
+            }
+        }
+        if (current.trim()) chunks.push(current.trim());
+        return chunks.length ? chunks : [text];
+    }
+
+    function copyText(id) {
+        const el = document.getElementById(id);
+        if (!el.value) return;
+        navigator.clipboard.writeText(el.value).then(() => showToast());
+    }
+
+    function showToast() {
+        const t = document.getElementById('toast');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+</script>
+</body>
+</html>

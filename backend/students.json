@@ -1,14 +1,5 @@
 [
   {
-    "id": 1001,
-    "name": "Ali Valiyev",
-    "groupId": 1759495946028,
-    "group": "sde",
-    "phone": "+998901112233",
-    "status": "active",
-    "payment": "paid"
-  },
-  {
     "id": 1002,
     "name": "Dilnoza Karimova",
     "groupId": 1759550689624,
@@ -62,7 +53,9 @@
     "group": "Frontend 101",
     "phone": "+998904444444",
     "status": "active",
-    "payment": "paid"
+    "payment": "paid",
+    "balance": -1200000.0,
+    "paymentStatus": "paid"
   },
   {
     "id": 1008,
